@@ -1,0 +1,12 @@
+# Python
+venv/
+__pycache__/
+*.pyc
+
+# App data / secrets — don't commit your collection or your OMDb API key
+collection.db
+collection.db-journal
+config.json
+
+# OS cruft
+.DS_Store

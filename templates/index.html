@@ -1,0 +1,511 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>DVD / Blu-ray Tracker</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html5-qrcode/2.3.8/html5-qrcode.min.js"></script>
+<style>
+  :root {
+    --ink: #1c1c1e;
+    --muted: #6b6b70;
+    --border: #e2e2e5;
+    --bg: #fafafa;
+    --card: #ffffff;
+    --accent: #2f5cff;
+    --accent-dark: #1f3fc4;
+    --danger: #d64545;
+    --good: #2f9e5c;
+    --radius: 10px;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    background: var(--bg);
+    color: var(--ink);
+  }
+  header {
+    padding: 20px 24px;
+    border-bottom: 1px solid var(--border);
+    background: var(--card);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+  header h1 { font-size: 20px; margin: 0; }
+  header .stats { font-size: 13px; color: var(--muted); }
+  main { max-width: 980px; margin: 0 auto; padding: 24px; }
+
+  .panel {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 20px;
+    margin-bottom: 20px;
+  }
+  .panel h2 { font-size: 15px; margin: 0 0 14px; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 9px 16px;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    background: var(--card);
+    color: var(--ink);
+    font-size: 14px;
+    cursor: pointer;
+  }
+  .btn:hover { background: #f2f2f4; }
+  .btn-primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .btn-primary:hover { background: var(--accent-dark); }
+  .btn-danger { color: var(--danger); border-color: #f3caca; }
+  .btn-sm { padding: 5px 10px; font-size: 12px; }
+
+  #reader { width: 100%; max-width: 420px; margin: 12px 0; border-radius: 8px; overflow: hidden; }
+  #scan-status { font-size: 13px; color: var(--muted); min-height: 18px; }
+
+  form.disc-form { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 12px; }
+  form.disc-form .full { grid-column: 1 / -1; }
+  label { font-size: 12px; color: var(--muted); display: block; margin-bottom: 4px; }
+  input[type=text], input[type=number], select, textarea {
+    width: 100%;
+    padding: 8px 10px;
+    border-radius: 7px;
+    border: 1px solid var(--border);
+    font-size: 14px;
+    font-family: inherit;
+    background: #fff;
+  }
+  textarea { resize: vertical; min-height: 44px; }
+  .checkbox-row { display: flex; align-items: center; gap: 8px; margin-top: 22px; }
+  .checkbox-row input { width: auto; }
+
+  .toolbar { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 14px; align-items: center; }
+  .toolbar input[type=text] { max-width: 260px; }
+  .toolbar select { max-width: 160px; }
+
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  th, td { text-align: left; padding: 10px 8px; border-bottom: 1px solid var(--border); vertical-align: top; }
+  th { font-size: 12px; text-transform: uppercase; color: var(--muted); letter-spacing: .03em; }
+  tr:hover td { background: #f7f8fb; }
+  .badge {
+    display: inline-block;
+    font-size: 11px;
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: #eef1ff;
+    color: var(--accent-dark);
+  }
+  .badge.watched { background: #e8f7ee; color: var(--good); }
+  .row-actions { display: flex; gap: 6px; }
+  .empty { color: var(--muted); font-size: 14px; padding: 20px 0; text-align: center; }
+  .lookup-hint { font-size: 13px; padding: 8px 10px; border-radius: 7px; background: #eef1ff; color: var(--accent-dark); margin-top: 8px; }
+  .lookup-hint.miss { background: #fff4e5; color: #a6650e; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>🎬 DVD / Blu-ray Tracker</h1>
+  <div class="stats" id="stats-line">Loading…</div>
+</header>
+
+<main>
+
+  <section class="panel">
+    <h2>Scan a barcode</h2>
+    <button class="btn btn-primary" id="start-scan-btn">Start camera scan</button>
+    <button class="btn" id="stop-scan-btn" style="display:none;">Stop scanning</button>
+    <div id="reader"></div>
+    <div id="scan-status"></div>
+  </section>
+
+  <section class="panel">
+    <h2 id="form-heading">Add a disc</h2>
+    <form class="disc-form" id="disc-form">
+      <input type="hidden" id="disc-id">
+      <div class="full">
+        <label for="f-title">Title *</label>
+        <input type="text" id="f-title" required>
+      </div>
+      <div>
+        <label for="f-format">Format</label>
+        <select id="f-format">
+          <option>DVD</option>
+          <option>Blu-ray</option>
+          <option>4K UHD</option>
+        </select>
+      </div>
+      <div>
+        <label for="f-year">Year</label>
+        <input type="number" id="f-year" min="1900" max="2100">
+      </div>
+      <div>
+        <label for="f-genre">Genre</label>
+        <input type="text" id="f-genre">
+      </div>
+      <div>
+        <label for="f-director">Director</label>
+        <input type="text" id="f-director">
+      </div>
+      <div>
+        <label for="f-location">Shelf / location</label>
+        <input type="text" id="f-location" placeholder="e.g. Living room, shelf 2">
+      </div>
+      <div>
+        <label for="f-rating">Rating (1–5)</label>
+        <input type="number" id="f-rating" min="1" max="5">
+      </div>
+      <div>
+        <label for="f-barcode">Barcode</label>
+        <div style="display:flex; gap:6px;">
+          <input type="text" id="f-barcode" inputmode="numeric" placeholder="Type or paste UPC/EAN">
+          <button type="button" class="btn btn-sm" id="lookup-barcode-btn" style="flex-shrink:0;">Look up</button>
+        </div>
+      </div>
+      <div class="checkbox-row">
+        <input type="checkbox" id="f-watched">
+        <label for="f-watched" style="margin:0;">Watched</label>
+      </div>
+      <div class="full">
+        <label for="f-notes">Notes</label>
+        <textarea id="f-notes"></textarea>
+      </div>
+      <div class="full" style="display:flex; gap:10px;">
+        <button type="submit" class="btn btn-primary" id="submit-btn">Add to collection</button>
+        <button type="button" class="btn" id="cancel-edit-btn" style="display:none;">Cancel edit</button>
+      </div>
+    </form>
+  </section>
+
+  <section class="panel">
+    <h2>Your collection</h2>
+    <div class="toolbar">
+      <input type="text" id="search-box" placeholder="Search title, genre, director, location…">
+      <select id="filter-format">
+        <option value="">All formats</option>
+        <option>DVD</option>
+        <option>Blu-ray</option>
+        <option>4K UHD</option>
+      </select>
+      <select id="filter-watched">
+        <option value="">All</option>
+        <option value="1">Watched</option>
+        <option value="0">Not watched</option>
+      </select>
+    </div>
+    <div id="table-wrap"></div>
+  </section>
+
+</main>
+
+<script>
+const state = { discs: [], editingId: null };
+
+function api(path, opts) {
+  return fetch(path, opts).then(async r => {
+    if (!r.ok) {
+      const body = await r.json().catch(() => ({}));
+      throw new Error(body.error || ('Request failed: ' + r.status));
+    }
+    return r.json();
+  });
+}
+
+// ---------------- list / search / render ----------------
+
+async function refreshStats() {
+  const s = await api('/api/stats');
+  document.getElementById('stats-line').textContent =
+    `${s.total} discs · ${s.watched} watched · ${s.unwatched} unwatched`;
+}
+
+async function loadDiscs() {
+  const q = document.getElementById('search-box').value.trim();
+  const format = document.getElementById('filter-format').value;
+  const watched = document.getElementById('filter-watched').value;
+  const params = new URLSearchParams();
+  if (q) params.set('q', q);
+  if (format) params.set('format', format);
+  if (watched) params.set('watched', watched);
+  state.discs = await api('/api/discs?' + params.toString());
+  renderTable();
+  refreshStats();
+}
+
+function renderTable() {
+  const wrap = document.getElementById('table-wrap');
+  if (state.discs.length === 0) {
+    wrap.innerHTML = '<div class="empty">No discs yet — scan or add one above.</div>';
+    return;
+  }
+  const rows = state.discs.map(d => `
+    <tr>
+      <td><strong>${escapeHtml(d.title)}</strong>${d.director ? `<div style="color:var(--muted); font-size:12px;">${escapeHtml(d.director)}</div>` : ''}</td>
+      <td><span class="badge">${escapeHtml(d.format)}</span></td>
+      <td>${d.year || ''}</td>
+      <td>${escapeHtml(d.genre || '')}</td>
+      <td>${escapeHtml(d.location || '')}</td>
+      <td>${d.watched ? '<span class="badge watched">Watched</span>' : ''}${d.rating ? ` ${'★'.repeat(d.rating)}` : ''}</td>
+      <td>
+        <div class="row-actions">
+          <button class="btn btn-sm" onclick="editDisc(${d.id})">Edit</button>
+          <button class="btn btn-sm btn-danger" onclick="deleteDisc(${d.id})">Delete</button>
+        </div>
+      </td>
+    </tr>
+  `).join('');
+  wrap.innerHTML = `
+    <table>
+      <thead>
+        <tr><th>Title</th><th>Format</th><th>Year</th><th>Genre</th><th>Location</th><th>Status</th><th></th></tr>
+      </thead>
+      <tbody>${rows}</tbody>
+    </table>
+  `;
+}
+
+function escapeHtml(s) {
+  return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+
+// ---------------- form: add / edit ----------------
+
+function resetForm() {
+  document.getElementById('disc-form').reset();
+  document.getElementById('disc-id').value = '';
+  document.getElementById('f-format').value = 'DVD';
+  state.editingId = null;
+  document.getElementById('form-heading').textContent = 'Add a disc';
+  document.getElementById('submit-btn').textContent = 'Add to collection';
+  document.getElementById('cancel-edit-btn').style.display = 'none';
+}
+
+function editDisc(id) {
+  const d = state.discs.find(x => x.id === id);
+  if (!d) return;
+  state.editingId = id;
+  document.getElementById('disc-id').value = d.id;
+  document.getElementById('f-title').value = d.title || '';
+  document.getElementById('f-format').value = d.format || 'DVD';
+  document.getElementById('f-year').value = d.year || '';
+  document.getElementById('f-genre').value = d.genre || '';
+  document.getElementById('f-director').value = d.director || '';
+  document.getElementById('f-location').value = d.location || '';
+  document.getElementById('f-rating').value = d.rating || '';
+  document.getElementById('f-barcode').value = d.barcode || '';
+  document.getElementById('f-watched').checked = !!d.watched;
+  document.getElementById('f-notes').value = d.notes || '';
+  document.getElementById('form-heading').textContent = 'Edit disc';
+  document.getElementById('submit-btn').textContent = 'Save changes';
+  document.getElementById('cancel-edit-btn').style.display = 'inline-flex';
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+async function deleteDisc(id) {
+  if (!confirm('Remove this disc from your collection?')) return;
+  await api('/api/discs/' + id, { method: 'DELETE' });
+  await loadDiscs();
+}
+
+document.getElementById('disc-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const payload = {
+    title: document.getElementById('f-title').value.trim(),
+    format: document.getElementById('f-format').value,
+    year: document.getElementById('f-year').value ? parseInt(document.getElementById('f-year').value) : null,
+    genre: document.getElementById('f-genre').value.trim(),
+    director: document.getElementById('f-director').value.trim(),
+    location: document.getElementById('f-location').value.trim(),
+    rating: document.getElementById('f-rating').value ? parseInt(document.getElementById('f-rating').value) : null,
+    barcode: document.getElementById('f-barcode').value.trim(),
+    watched: document.getElementById('f-watched').checked,
+    notes: document.getElementById('f-notes').value.trim(),
+  };
+  if (!payload.title) return;
+
+  if (state.editingId) {
+    await api('/api/discs/' + state.editingId, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+  } else {
+    await api('/api/discs', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+  }
+  resetForm();
+  await loadDiscs();
+});
+
+document.getElementById('cancel-edit-btn').addEventListener('click', resetForm);
+document.getElementById('search-box').addEventListener('input', debounce(loadDiscs, 250));
+document.getElementById('filter-format').addEventListener('change', loadDiscs);
+document.getElementById('filter-watched').addEventListener('change', loadDiscs);
+
+function debounce(fn, ms) {
+  let t;
+  return (...args) => { clearTimeout(t); t = setTimeout(() => fn(...args), ms); };
+}
+
+// ---------------- barcode scanning ----------------
+
+let scanner = null;
+let scanning = false;
+
+async function onScanSuccess(decodedText) {
+  if (!scanning) return; // avoid duplicate fires while we're looking up
+  scanning = false;
+  document.getElementById('f-barcode').value = decodedText;
+  await lookupBarcode(decodedText, { fromCamera: true });
+  stopScan();
+}
+
+// Shared lookup used by both the camera scanner and the manual "Look up"
+// button next to the barcode field. Fills in title/format, and — if an
+// OMDb API key is configured server-side — year/genre/director too.
+async function lookupBarcode(code, opts) {
+  opts = opts || {};
+  code = (code || '').trim();
+  if (!code) {
+    showLookupHint('Enter a barcode number first.', true);
+    return;
+  }
+
+  if (opts.fromCamera) {
+    document.getElementById('scan-status').textContent = `Scanned ${code} — looking up…`;
+  }
+  showLookupHint(`Looking up ${code}…`, false);
+
+  try {
+    const result = await api('/api/lookup/' + encodeURIComponent(code));
+    if (result.found) {
+      document.getElementById('f-title').value = result.guessed_title || '';
+      document.getElementById('f-format').value = result.guessed_format || 'DVD';
+      if (result.year) document.getElementById('f-year').value = result.year;
+      if (result.genre) document.getElementById('f-genre').value = result.genre;
+      if (result.director) document.getElementById('f-director').value = result.director;
+      if (result.plot) {
+        const notesEl = document.getElementById('f-notes');
+        if (!notesEl.value.trim()) notesEl.value = result.plot;
+      }
+
+      if (result.metadata_source === 'omdb') {
+        const bits = [`Matched "${result.raw_title}"`];
+        if (result.year) bits.push(`${result.year}`);
+        if (result.genre) bits.push(result.genre);
+        if (result.director) bits.push(`dir. ${result.director}`);
+        showLookupHint(bits.join(' · ') + ' — check the details below.', false);
+      } else if (result.metadata_source === 'no_api_key') {
+        showLookupHint(
+          `Matched: "${result.raw_title}" — title/format filled in, but year/genre/director need a free ` +
+          `OMDb API key configured (see README) to auto-fill.`, true);
+      } else if (result.metadata_source === 'omdb_no_match') {
+        showLookupHint(
+          `Matched: "${result.raw_title}" for title/format, but couldn't find movie metadata (year/genre/director) ` +
+          `— fill those in manually.`, true);
+      } else {
+        showLookupHint(`Matched: "${result.raw_title}" — check the details below and fill in anything missing.`, false);
+      }
+    } else {
+      showLookupHint(`No product match found for ${code}. Barcode saved — fill in the details manually.`, true);
+    }
+  } catch (err) {
+    showLookupHint(`Lookup failed (${err.message}). Barcode saved — fill in the details manually.`, true);
+  }
+
+  document.getElementById('f-title').focus();
+}
+
+document.getElementById('lookup-barcode-btn').addEventListener('click', () => {
+  lookupBarcode(document.getElementById('f-barcode').value);
+});
+document.getElementById('f-barcode').addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') {
+    e.preventDefault();
+    lookupBarcode(document.getElementById('f-barcode').value);
+  }
+});
+
+function showLookupHint(msg, isMiss) {
+  let el = document.getElementById('lookup-hint');
+  if (!el) {
+    el = document.createElement('div');
+    el.id = 'lookup-hint';
+    el.className = 'lookup-hint';
+    document.getElementById('disc-form').prepend(el);
+  }
+  el.textContent = msg;
+  el.className = 'lookup-hint' + (isMiss ? ' miss' : '');
+}
+
+function startScan() {
+  const statusEl = document.getElementById('scan-status');
+
+  // Diagnose common camera-access failures up front with a specific message,
+  // rather than relying on the library's generic error.
+  if (!window.isSecureContext) {
+    statusEl.textContent =
+      'Camera access needs a secure context. Open this page as http://localhost:5000 ' +
+      '(not a LAN IP address) or serve it over HTTPS.';
+    return;
+  }
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+    statusEl.textContent =
+      'This browser is not exposing camera access to the page. On Safari: check ' +
+      'Settings > Websites > Camera for this site (set to Allow), and System Settings > ' +
+      'Privacy & Security > Camera (make sure Safari is enabled) — then reload. ' +
+      'Chrome tends to be the most reliable option for this feature.';
+    return;
+  }
+
+  document.getElementById('start-scan-btn').style.display = 'none';
+  document.getElementById('stop-scan-btn').style.display = 'inline-flex';
+  statusEl.textContent = 'Starting camera…';
+
+  scanner = new Html5Qrcode('reader');
+  scanning = true;
+
+  scanner.start(
+    { facingMode: 'environment' },
+    { fps: 10, qrbox: { width: 260, height: 140 } },
+    onScanSuccess,
+    () => {} // ignore per-frame scan failures
+  ).then(() => {
+    document.getElementById('scan-status').textContent = 'Point the camera at the barcode on the disc case.';
+  }).catch(err => {
+    document.getElementById('scan-status').textContent =
+      'Could not start camera (' + err + '). You can still add discs manually below.';
+    document.getElementById('start-scan-btn').style.display = 'inline-flex';
+    document.getElementById('stop-scan-btn').style.display = 'none';
+  });
+}
+
+function stopScan() {
+  scanning = false;
+  if (scanner) {
+    scanner.stop().then(() => scanner.clear()).catch(() => {});
+    scanner = null;
+  }
+  document.getElementById('start-scan-btn').style.display = 'inline-flex';
+  document.getElementById('stop-scan-btn').style.display = 'none';
+}
+
+document.getElementById('start-scan-btn').addEventListener('click', startScan);
+document.getElementById('stop-scan-btn').addEventListener('click', stopScan);
+
+// ---------------- init ----------------
+
+loadDiscs();
+</script>
+
+</body>
+</html>

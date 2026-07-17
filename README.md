@@ -23,7 +23,7 @@ python app.py
 
 (The virtual environment keeps Flask isolated from your system Python — on macOS, `pip install` without one will fail with an "externally-managed-environment" error.)
 
-Then open **http://localhost:5000** in a browser.
+Then open **http://localhost:5020** in a browser.
 
 Next time you want to run the app, you only need:
 
@@ -34,7 +34,7 @@ python app.py
 ```
 
 - On your laptop: works immediately, using your laptop's webcam for scanning.
-- On your phone: connect your phone to the same wifi network as the computer running the app, then visit `http://<your-computer's-local-ip>:5000` instead of `localhost`. Camera access in the browser generally requires either `localhost` or HTTPS, so scanning from a phone browser over plain HTTP on your LAN may be blocked by your phone's browser — if that happens, you can still add discs manually, or use a tool like `ngrok` to serve the app over HTTPS for phone-based scanning.
+- On your phone: connect your phone to the same wifi network as the computer running the app, then visit `http://<your-computer's-local-ip>:5020` instead of `localhost`. Camera access in the browser generally requires either `localhost` or HTTPS, so scanning from a phone browser over plain HTTP on your LAN may be blocked by your phone's browser — if that happens, you can still add discs manually, or use a tool like `ngrok` to serve the app over HTTPS for phone-based scanning.
 
 ## Getting movie metadata (year, genre, director) to auto-fill
 
